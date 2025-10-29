@@ -1,1 +1,86 @@
+import os
+import re
+import pandas as pd
+from collections import Counter
+import jieba
+from wordcloud import WordCloud
+import matplotlib.pyplot as plt
 
+# ================= 手动输入文件夹路径 =================
+folder_path = input("请输入包含 Excel 文件的文件夹路径：").strip()
+
+# 检查路径有效性
+if not os.path.isdir(folder_path):
+    raise FileNotFoundError(f"❌ 找不到文件夹：{folder_path}")
+
+# ================= 读取所有 Excel 文件 =================
+all_text = ""
+
+for filename in os.listdir(folder_path):
+    if filename.endswith(".xls") or filename.endswith(".xlsx"):
+        file_path = os.path.join(folder_path, filename)
+        print(f"📖 正在读取: {filename}")
+        df = pd.read_excel(file_path, dtype=str)
+        
+        # 把所有列都合并成一个长字符串
+        for col in df.columns:
+            text_series = df[col].dropna().astype(str)
+            combined = " ".join(text_series)
+            all_text += " " + combined
+
+print("✅ 所有文件读取完成。")
+
+# ================= 中文分词 =================
+print("🔍 正在分词...")
+words = jieba.lcut(all_text)
+stopwords = {
+    "公司", "客户", "系统", "的", "是", "在", "了", "和", 
+    "对于", "进行", "一个", "没有", "可以" , '的', '是', '在', '了', '和', '或', '等', '一个', '这', '那', '我', '你', '他', '她', '它', '们',
+        '吗', '呢', '吧', '啊', '呀', '哦', '嗯', '哈', '嘛', '咯', '啦', '哟', '欸', '哎', '嘿',
+        '什么', '怎么', '为什么', '哪里', '谁', '多少', '几', '很', '太', '最', '更', '就', '也', '还',
+        '有', '没有', '上', '下', '里', '外', '中', '前', '后', '左', '右', '从', '到', '对', '与','d','将','不','都','来','会','要'
+        ,'c',"https","com","weibo","1001030103"}
+words = [w for w in words if w not in stopwords and 
+        len(w) > 1 and 
+         not re.match(r'^\W+$', w)]  # 去除无意义词
+ # 可继续添加
+word_freq = Counter(words)
+
+# ================= 绘制词频图 =================
+print("📊 正在生成词频图...")
+top_n = 30
+common_words = word_freq.most_common(top_n)
+words, freqs = zip(*common_words)
+
+plt.figure(figsize=(10, 6))
+plt.barh(range(len(words)), freqs, color='skyblue')
+plt.yticks(range(len(words)), words, fontproperties='Songti SC')
+plt.gca().invert_yaxis()
+plt.title("高频词统计", fontproperties='Songti SC', fontsize=16)
+plt.xlabel("出现次数", fontproperties='Songti SC')
+plt.tight_layout()
+plt.show()
+
+# ================= 生成词云图 =================
+print("☁️ 正在生成词云图...")
+font_path = "/System/Library/Fonts/Supplemental/Songti.ttc"  # ✅ 你指定的字体路径
+
+wc = WordCloud(
+    font_path=font_path,
+    background_color='white',
+    width=1200,
+    height=800,
+    max_words=200,
+    max_font_size=150,
+    random_state=42
+)
+
+wc.generate_from_frequencies(word_freq)
+
+plt.figure(figsize=(10, 6))
+plt.imshow(wc, interpolation='bilinear')
+plt.axis("off")
+plt.title("词云图", fontproperties='Songti SC', fontsize=18)
+plt.show()
+
+print("✅ 所有结果生成完成！")
